@@ -8,6 +8,7 @@ $required = @(
     'altspace.exe',
     'AltSpace-Portable.exe',
     'AltSpace-Setup-x64.exe',
+    'AltSpace-MSI-x64.msi',
     'AltSpace-Portable-x64.zip',
     'Everything64.dll',
     'install.ps1',
@@ -49,16 +50,22 @@ foreach ($name in $required | Where-Object { $_ -ne 'SHA256SUMS.txt' }) {
     }
 }
 
-$zipEntries = Get-Command tar -ErrorAction SilentlyContinue
-if ($zipEntries) {
-    $listing = & tar -tf (Join-Path $ArtifactDir 'AltSpace-Portable-x64.zip')
-    if ($listing -notcontains 'AltSpace-Portable.exe' -or $listing -notcontains 'Everything64.dll') {
-        throw 'Portable archive is missing AltSpace-Portable.exe or Everything64.dll'
+$zipTemp = Join-Path ([IO.Path]::GetTempPath()) ("AltSpaceVerify-" + [Guid]::NewGuid().ToString('N'))
+try {
+    Expand-Archive -Path (Join-Path $ArtifactDir 'AltSpace-Portable-x64.zip') -DestinationPath $zipTemp -Force
+    foreach ($name in @('AltSpace-Portable.exe', 'Everything64.dll')) {
+        $embedded = Join-Path $zipTemp $name
+        if (-not (Test-Path $embedded -PathType Leaf)) { throw "Portable archive missing $name" }
+        $embeddedHash = (Get-FileHash $embedded -Algorithm SHA256).Hash
+        $publishedHash = (Get-FileHash (Join-Path $ArtifactDir $name) -Algorithm SHA256).Hash
+        if ($embeddedHash -ne $publishedHash) { throw "Portable archive contains stale or altered $name" }
     }
+} finally {
+    if (Test-Path $zipTemp) { Remove-Item $zipTemp -Recurse -Force }
 }
 
 if ($RequireSignature) {
-    $executables = @('altspace.exe', 'AltSpace-Portable.exe', 'AltSpace-Setup-x64.exe')
+    $executables = @('altspace.exe', 'AltSpace-Portable.exe', 'AltSpace-Setup-x64.exe', 'AltSpace-MSI-x64.msi')
     foreach ($exe in $executables) {
         $p = Join-Path $ArtifactDir $exe
         $sig = Get-AuthenticodeSignature -FilePath $p
