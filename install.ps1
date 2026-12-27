@@ -56,7 +56,7 @@ function Assert-Sha256([string]$FilePath, [string]$ChecksumPath, [string]$AssetN
     return $actual
 }
 
-function Assert-Authenticode([string]$FilePath, [string]$Publisher = '', [switch]$AllowUnsigned) {
+function Assert-Authenticode([string]$FilePath, [string]$Publisher = '', [switch]$AllowUnsigned, [switch]$ChecksumVerified) {
     if (-not (Test-Path $FilePath -PathType Leaf)) {
         throw "Binary not found for Authenticode verification: $FilePath"
     }
@@ -77,11 +77,16 @@ function Assert-Authenticode([string]$FilePath, [string]$Publisher = '', [switch
         return
     }
 
-    if ($sig.Status -in 'NotSigned', 'UnknownError') {
-        # Transparent verification notice (Community Open-Source Edition verified by cryptographic SHA-256)
-        Write-Host " [-] Notice: Binary '$(Split-Path $FilePath -Leaf)' is not Authenticode signed. Integrity verified by official SHA-256 checksum." -ForegroundColor Yellow
-        Write-Host "     (Official Open-Source Release - Verified cryptographically)" -ForegroundColor DarkGray
-        return
+    if ($sig.Status -eq 'NotSigned') {
+        if ($ChecksumVerified) {
+            Write-Host " [-] Notice: Binary '$(Split-Path $FilePath -Leaf)' is not Authenticode signed. Downloaded archive matched the published SHA-256 checksum." -ForegroundColor Yellow
+            return
+        }
+        if ($AllowUnsigned) {
+            Write-Host " [-] Notice: Installing unsigned local binary at explicit user request; publisher authenticity is not verified." -ForegroundColor Yellow
+            return
+        }
+        throw "Unsigned binary rejected: '$FilePath'. Use -AllowUnsigned only for trusted local builds."
     }
 
     throw "Authenticode signature validation failed for '$(Split-Path $FilePath -Leaf)'. Status: $($sig.Status), Message: $($sig.StatusMessage). Installation aborted for security."
@@ -236,11 +241,11 @@ try {
             throw 'Verified portable archive did not contain AltSpace-Portable.exe or altspace.exe.'
         }
 
-        Assert-Authenticode -FilePath $selectedExe -Publisher $ExpectedPublisher -AllowUnsigned:$AllowUnsigned
-        Safe-CopyFile -Source $selectedExe -Destination $BinaryPath
+        Assert-Authenticode -FilePath $selectedExe -Publisher $ExpectedPublisher -ChecksumVerified
 
         $extractedDll = Join-Path $TempRoot 'Everything64.dll'
         if (-not (Test-Path $extractedDll)) { throw 'Verified portable archive did not contain Everything64.dll.' }
+        Safe-CopyFile -Source $selectedExe -Destination $BinaryPath
         Safe-CopyFile -Source $extractedDll -Destination $DllPath
     }
 

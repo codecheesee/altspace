@@ -30,22 +30,20 @@ Whether you're killing blocked developer ports, finding files across multiple ph
 
 ## Quickstart & Installation
 
-### Option 1: Instant PowerShell One-Liner (Recommended)
-Run this single command in PowerShell to automatically install, verify, and launch AltSpace:
+### Option 1: Official release download (recommended)
+- [Windows installer, portable ZIP, and MSI](https://github.com/codecheesee/altspace/releases/latest). Choose the appropriate x64 asset.
+- Download `SHA256SUMS.txt` from the same release and compare the selected file using `Get-FileHash -Algorithm SHA256`.
+- Community builds may be unsigned. A matching checksum verifies consistency with the published artifact, not independent publisher authenticity. Review Windows security warnings; do not disable SmartScreen or antivirus to install.
 
+### Option 2: PowerShell installer (advanced)
+Download and inspect the release's `install.ps1` first, then run it from PowerShell. It checks the downloaded ZIP against the release checksum and validates Authenticode if the binary is signed. Avoid piping a mutable remote script directly into PowerShell.
+
+### Option 3: Windows Package Manager (when available)
 ```powershell
-irm https://raw.githubusercontent.com/codecheesee/altspace/main/install.ps1 | iex
+winget search AltSpace
+winget install --id codecheesee.altspace --exact
 ```
-
-### Option 2: Windows Package Manager (Winget)
-```powershell
-winget install codecheesee.altspace
-```
-
-### Option 3: Direct Download
-- **Installer (.exe)**: [**AltSpace-Setup-x64.exe**](https://github.com/codecheesee/altspace/releases/latest) (Per-user setup, no admin privileges required)
-- **Portable (.zip)**: [**AltSpace-Portable-x64.zip**](https://github.com/codecheesee/altspace/releases/latest) (Zero-install standalone executable)
-- **Enterprise (.msi)**: [**AltSpace-MSI-x64.msi**](https://github.com/codecheesee/altspace/releases/latest) (WiX deployment for Group Policy)
+If WinGet does not list the package, use the official GitHub release.
 
 ---
 

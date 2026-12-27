@@ -109,6 +109,12 @@ jobs:
           }
           Remove-Item $pfx -Force
 
+      - name: Repack portable ZIP from final binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Compress-Archive -Path 'dist_artifacts/AltSpace-Portable.exe','dist_artifacts/Everything64.dll' -DestinationPath 'dist_artifacts/AltSpace-Portable-x64.zip' -Force
+
       - name: Generate SHA-256 checksums
         shell: pwsh
         run: |
@@ -120,7 +126,9 @@ jobs:
 
       - name: Validate standalone release artifacts
         shell: pwsh
-        run: ./scripts/verify_release_artifacts.ps1 -ArtifactDir ./dist_artifacts
+        run: |
+          $requireSignature = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE)
+          ./scripts/verify_release_artifacts.ps1 -ArtifactDir ./dist_artifacts -RequireSignature:$requireSignature
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

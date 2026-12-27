@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.3.1] - 2026-10-23
+
+### Added
+- Context-aware ranking that prioritizes applications over matching filesystem files.
+- Keyboard actions to run as administrator, reveal in Explorer, and copy paths.
+
+### Changed
+- Simplified the search bar and port inspection workflow.
+
+### Fixed
+- Native Windows lifecycle and updater reliability improvements.
+
+See the [v2.3.1 release notes](https://github.com/codecheesee/altspace/releases/tag/v2.3.1) for the published release details.
+
+---
+
 ## [2.3.0] - 2026-10-23
 
 ### Added

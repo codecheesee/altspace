@@ -55,7 +55,7 @@ test('Installer Trust - install.ps1 parses and defines Assert-Authenticode', () 
   assert.ok(content.includes(`$FallbackTag = 'v${pkg.version}'`), `Fallback tag must be aligned to v${pkg.version}`);
 });
 
-test('Installer Trust - Assert-Authenticode emits notice on unsigned binary and succeeds with SHA-256', () => {
+test('Installer Trust - verified download permits unsigned community binary', { skip: process.platform !== 'win32' }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'altspace-trust-test-'));
   const dummyExe = path.join(tmpDir, 'unsigned_test.exe');
   fs.writeFileSync(dummyExe, 'MZ_DUMMY_BINARY_DATA');
@@ -64,8 +64,9 @@ test('Installer Trust - Assert-Authenticode emits notice on unsigned binary and 
     const fnDef = getAuthenticodeFunctionSnippet();
     const psScript = `
 $ErrorActionPreference = 'Stop'
+function Get-AuthenticodeSignature { param($FilePath) [pscustomobject]@{Status='NotSigned'} }
 ${fnDef}
-Assert-Authenticode -FilePath "${dummyExe.replace(/\\/g, '\\\\')}"
+Assert-Authenticode -FilePath "${dummyExe.replace(/\\/g, '\\\\')}" -ChecksumVerified
 `;
     const res = runPowerShellScript(psScript);
     assert.equal(res.error, undefined, `Assert-Authenticode should not throw on unsigned binary: ${res.stderr || res.message}`);
@@ -78,7 +79,7 @@ Assert-Authenticode -FilePath "${dummyExe.replace(/\\/g, '\\\\')}"
   }
 });
 
-test('Installer Trust - Assert-Authenticode fails closed when target file does not exist', () => {
+test('Installer Trust - Assert-Authenticode fails closed when target file does not exist', { skip: process.platform !== 'win32' }, () => {
   const fnDef = getAuthenticodeFunctionSnippet();
   const psScript = `
 $ErrorActionPreference = 'Stop'
@@ -89,4 +90,28 @@ Assert-Authenticode -FilePath "C:\\nonexistent_binary_for_test_123.exe"
   assert.ok(res.error, 'Must throw when file does not exist');
   const errText = res.stderr + res.stdout + (res.message || '');
   assert.ok(errText.includes('not found') || errText.includes('Binary not found'), `Expected binary not found, got: ${errText}`);
+});
+
+test('Installer Trust - unsigned local requires explicit consent and unknown signature fails closed', { skip: process.platform !== 'win32' }, () => {
+  const fnDef = getAuthenticodeFunctionSnippet();
+  const windowsFixture = `
+$ErrorActionPreference = 'Stop'
+\$file = Join-Path ([IO.Path]::GetTempPath()) ("altspace-test-" + [Guid]::NewGuid() + ".exe")
+Set-Content -Path \$file -Value "dummy"
+\$script:status = 'NotSigned'
+function Get-AuthenticodeSignature { param(\$FilePath) [pscustomobject]@{Status=\$script:status;StatusMessage='test'} }
+${fnDef}
+try {
+  \$rejected = \$false
+  try { Assert-Authenticode -FilePath \$file } catch { \$rejected = \$true }
+  if (-not \$rejected) { throw 'Unsigned local file was accepted without consent' }
+  Assert-Authenticode -FilePath \$file -AllowUnsigned
+  \$script:status = 'UnknownError'
+  \$rejected = \$false
+  try { Assert-Authenticode -FilePath \$file -ChecksumVerified -AllowUnsigned } catch { \$rejected = \$true }
+  if (-not \$rejected) { throw 'Unknown signature error was accepted' }
+} finally { Remove-Item \$file -Force }
+`;
+  const res = runPowerShellScript(windowsFixture);
+  assert.equal(res.error, undefined, res.stderr || res.message);
 });
