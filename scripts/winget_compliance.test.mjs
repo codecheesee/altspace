@@ -46,3 +46,13 @@ test('Clipboard monitor is native default-off and capture loop guards before rea
  assert.match(ui,/Enable clipboard history/);
  assert.match(ui,/Disable and clear history/);
 });
+test('Release workflow stages drafts only and derives metadata from final bytes',()=>{
+ const release=read('.github/workflows/release.yml');
+ assert.match(release,/github\.event_name == 'push' && github\.ref_type == 'tag'/);
+ assert.match(release,/gh release create[^\n]+--draft/);
+ assert.doesNotMatch(release,/draft: false/);
+ assert.match(release,/sha256_setup = \(Get-FileHash 'dist_artifacts\/AltSpace-Setup-x64.exe'/);
+ assert.match(release,/sha256_portable = \(Get-FileHash 'dist_artifacts\/AltSpace-Portable-x64.zip'/);
+ assert.ok(release.indexOf('Generate release metadata from final artifact bytes')>release.indexOf('Repack portable ZIP from final binaries'));
+ assert.ok(release.indexOf('Generate SHA-256 checksums')>release.indexOf('Generate release metadata from final artifact bytes'));
+});

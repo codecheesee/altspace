@@ -12,6 +12,7 @@ $required = @(
     'AltSpace-Portable-x64.zip',
     'Everything64.dll',
     'install.ps1',
+    'latest-release.json',
     'SHA256SUMS.txt'
 )
 
@@ -23,6 +24,7 @@ $minSizeBytes = @{
     'AltSpace-Portable-x64.zip' = 500000;
     'Everything64.dll' = 50000;
     'install.ps1' = 1000;
+    'latest-release.json' = 100;
     'SHA256SUMS.txt' = 64;
 }
 
@@ -48,6 +50,12 @@ foreach ($name in $required | Where-Object { $_ -ne 'SHA256SUMS.txt' }) {
     if ($actual -ne $Matches[1].ToLowerInvariant()) {
         throw "SHA-256 mismatch for $name"
     }
+}
+
+$manifest = Get-Content (Join-Path $ArtifactDir 'latest-release.json') -Raw | ConvertFrom-Json
+foreach ($entry in @{ sha256_setup = 'AltSpace-Setup-x64.exe'; sha256_portable = 'AltSpace-Portable-x64.zip' }.GetEnumerator()) {
+    $actual = (Get-FileHash (Join-Path $ArtifactDir $entry.Value) -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($manifest.($entry.Key) -ne $actual) { throw "Release manifest has stale hash: $($entry.Value)" }
 }
 
 $zipTemp = Join-Path ([IO.Path]::GetTempPath()) ("AltSpaceVerify-" + [Guid]::NewGuid().ToString('N'))

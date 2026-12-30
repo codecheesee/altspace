@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-and-release:
@@ -20,6 +20,20 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify source version and tag
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version
+          $nativeVersion = (Get-Content frontend/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $version -ne $nativeVersion) {
+            throw 'Frontend and native package must use the same stable numeric version.'
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw 'Release tag does not match the source version.'
+          }
+          "ALTSPACE_BUILD_VERSION=$version" | Out-File $env:GITHUB_ENV -Append
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -83,9 +97,6 @@ jobs:
           Copy-Item $msi.FullName 'dist_artifacts/AltSpace-MSI-x64.msi'
           Copy-Item 'bin/Everything64.dll' 'dist_artifacts/Everything64.dll'
           Copy-Item 'install.ps1' 'dist_artifacts/install.ps1'
-          if (Test-Path 'distribution/latest-release.json') {
-            Copy-Item 'distribution/latest-release.json' 'dist_artifacts/latest-release.json'
-          }
           Compress-Archive -Path 'dist_artifacts/AltSpace-Portable.exe','dist_artifacts/Everything64.dll' -DestinationPath 'dist_artifacts/AltSpace-Portable-x64.zip' -Force
 
       - name: Sign Windows artifacts
@@ -93,7 +104,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE)) {
-            Write-Host 'No WINDOWS_SIGNING_CERTIFICATE configured; publishing unsigned artifacts with SHA-256 verification.'
+            Write-Host 'No WINDOWS_SIGNING_CERTIFICATE configured; staging unsigned artifacts with SHA-256 verification.'
             exit 0
           }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
@@ -115,6 +126,23 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Compress-Archive -Path 'dist_artifacts/AltSpace-Portable.exe','dist_artifacts/Everything64.dll' -DestinationPath 'dist_artifacts/AltSpace-Portable-x64.zip' -Force
 
+      - name: Generate release metadata from final artifact bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:ALTSPACE_BUILD_VERSION
+          $base = "https://github.com/codecheesee/altspace/releases"
+          $metadata = [ordered]@{
+            version = $version
+            name = "AltSpace v$version"
+            release_url = "$base/tag/v$version"
+            download_url = "$base/download/v$version/AltSpace-Setup-x64.exe"
+            portable_url = "$base/download/v$version/AltSpace-Portable-x64.zip"
+            sha256_setup = (Get-FileHash 'dist_artifacts/AltSpace-Setup-x64.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
+            sha256_portable = (Get-FileHash 'dist_artifacts/AltSpace-Portable-x64.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
+          }
+          $metadata | ConvertTo-Json -Depth 4 | Set-Content 'dist_artifacts/latest-release.json' -Encoding utf8
+
       - name: Generate SHA-256 checksums
         shell: pwsh
         run: |
@@ -130,19 +158,32 @@ jobs:
           $requireSignature = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE)
           ./scripts/verify_release_artifacts.ps1 -ArtifactDir ./dist_artifacts -RequireSignature:$requireSignature
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload validated candidate artifacts
+        uses: actions/upload-artifact@v4
         with:
-          files: |
-            dist_artifacts/altspace.exe
-            dist_artifacts/AltSpace-Setup-x64.exe
-            dist_artifacts/AltSpace-MSI-x64.msi
-            dist_artifacts/AltSpace-Portable-x64.zip
-            dist_artifacts/Everything64.dll
-            dist_artifacts/install.ps1
-            dist_artifacts/SHA256SUMS.txt
-            dist_artifacts/latest-release.json
-          name: AltSpace Release ${{ github.ref_name }}
-          draft: false
-          prerelease: false
-          generate_release_notes: true
+          name: altspace-windows-candidate
+          path: dist_artifacts
+          if-no-files-found: error
+
+  stage-draft:
+    name: Stage GitHub draft for owner review
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build-and-release
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: altspace-windows-candidate
+          path: dist_artifacts
+      - name: Create a new draft, never publish or overwrite
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $existing = Invoke-WebRequest -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$env:GITHUB_REF_NAME" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' } -SkipHttpErrorCheck
+          if ($existing.StatusCode -ne 404) { throw "Cannot confirm a new release tag (HTTP $($existing.StatusCode)). Refusing to overwrite." }
+          gh release create $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --verify-tag --draft --generate-notes (Get-ChildItem dist_artifacts -File | ForEach-Object { $_.FullName })
+          if ($LASTEXITCODE -ne 0) { throw 'Draft staging failed; nothing was published.' }
