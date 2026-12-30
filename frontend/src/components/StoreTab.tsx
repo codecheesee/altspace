@@ -13,7 +13,6 @@ import {
   PackageOpen,
   ShieldAlert,
   Sparkles,
-  Star,
   Terminal,
   Trash2,
   Wifi,
@@ -105,7 +104,7 @@ export function StoreTab({
       onRefreshInstalledPlugins?.();
       onCopiedNotification(`Installed ${plugin.name}! Type "${plugin.keyword}" to run`);
     } catch (error: any) {
-      onCopiedNotification(`Install blocked: ${error?.message || error}`);
+      onCopiedNotification(`Installation blocked: ${error?.message || error}`);
     } finally {
       setLoadingPluginId(null);
     }
@@ -144,15 +143,15 @@ export function StoreTab({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="truncate text-[15px] font-semibold tracking-tight text-white">
-                  Community extensions
+                  Extension preview catalogue
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-0.5 text-[10px] font-medium text-amber-200">
                   <ShieldAlert className="h-3 w-3" />
-                  Review before install
+                  Installation paused
                 </span>
               </div>
               <p className="mt-1 max-w-[520px] text-xs leading-5 text-zinc-400">
-                Small tools made by the community. Extensions run with your Windows user permissions.
+                These are bundled examples only. Online listings and script installation/execution are paused until a signed, moderated extension system is available.
               </p>
             </div>
           </div>
@@ -248,10 +247,6 @@ export function StoreTab({
                         <span className="inline-flex items-center gap-1">
                           <GithubIcon className="h-3 w-3" /> @{plugin.authorGithub}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-amber-300/80">
-                          <Star className="h-3 w-3 fill-current" /> {plugin.rating}
-                        </span>
-                        <span>{plugin.downloads.toLocaleString()} installs</span>
                       </div>
                     </div>
                   </div>
@@ -259,7 +254,7 @@ export function StoreTab({
                   <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
                     <div className="flex min-w-0 items-center gap-1.5 text-[10px] text-zinc-500">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      {installed ? "Installed locally" : "Community package"}
+                      {installed ? "Existing files (execution blocked)" : "Bundled example"}
                     </div>
                     <div className="flex items-center gap-2">
                       {plugin.sponsorUrl && (
@@ -300,11 +295,11 @@ export function StoreTab({
                             event.stopPropagation();
                             handleInstall(plugin);
                           }}
-                          disabled={loading}
+                          disabled
                           className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-[11px] font-semibold text-zinc-950 transition hover:bg-violet-100 disabled:cursor-wait disabled:opacity-60"
                         >
                           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                          {loading ? "Checking…" : isBuiltin ? "Install" : "Awaiting signing"}
+                          Installation paused
                         </button>
                       )}
                     </div>
@@ -319,15 +314,15 @@ export function StoreTab({
       <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.07] bg-white/[0.02] px-5 py-2.5 text-[11px] text-zinc-500">
         <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-violet-300" />
-          Build an extension and receive direct creator sponsorships.
+          Report issues or suggest improvements through GitHub.
         </span>
         <a
-          href="https://github.com/codecheesee/altspace#contributing"
+          href="https://github.com/codecheesee/altspace/issues"
           target="_blank"
           rel="noreferrer"
           className="inline-flex shrink-0 items-center gap-1 font-medium text-violet-200 transition hover:text-white"
         >
-          Submit <ExternalLink className="h-3 w-3" />
+          Report / suggest <ExternalLink className="h-3 w-3" />
         </a>
       </div>
     </div>

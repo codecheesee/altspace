@@ -123,6 +123,10 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 
 ---
 
+## Privacy
+
+[Desktop and website privacy policy](https://codecheesee.github.io/altspace/privacy.html) ([source](PRIVACY.md)). The core is local-first, but optional network features and update/entitlement checks use third-party services.
+
 ## License
 
 AltSpace is licensed under the **Apache License, Version 2.0**. See the [LICENSE](LICENSE) file for complete details.

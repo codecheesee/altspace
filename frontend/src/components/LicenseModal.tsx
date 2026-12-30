@@ -421,8 +421,8 @@ export function LicenseModal({
 
                 <p className="text-[11px] text-zinc-400 leading-normal">
                   {isProOrSupporter
-                    ? "All local desktop tools and cloud features are active and unmetered."
-                    : "Local searches and utilities are unlimited forever. Resets monthly on " + quotaResetDate + "."}
+                    ? "Your eligible local advanced actions are unmetered. Hosted AI and cloud sync are not included in this build."
+                    : "Core local tools are free. Metered advanced actions reset on " + quotaResetDate + "."}
                 </p>
 
                 {!isProOrSupporter && (
@@ -437,7 +437,7 @@ export function LicenseModal({
                       />
                     </div>
                     <div className="pt-2 flex items-center justify-between border-t border-white/[0.06] mt-2">
-                      <span className="text-[10.5px] text-zinc-400">Want hosted AI & unlimited sync?</span>
+                      <span className="text-[10.5px] text-zinc-400">Want eligible unmetered advanced actions?</span>
                       <button
                         type="button"
                         onClick={() => handleOpenUrl("https://codecheesee.github.io/altspace/#pricing")}

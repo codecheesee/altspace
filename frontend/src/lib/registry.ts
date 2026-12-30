@@ -28,7 +28,6 @@ export interface ExtensionRegistryItem {
 
 export const REMOTE_REGISTRY_URL =
   "https://raw.githubusercontent.com/codecheesee/altspace-extensions/main/registry.json";
-const CACHE_STORAGE_KEY = "altspace_extension_registry_cache_v1";
 
 export const BUILTIN_EXTENSIONS: ExtensionRegistryItem[] = [
   {
@@ -238,62 +237,15 @@ Write-Output "🐳 Stopped containers, untagged images, and build cache successf
 ];
 
 /**
- * Loads extension registry using Stale-While-Revalidate (SWR):
- * 1. Returns cached/builtin immediately.
- * 2. Background fetches from remote registry, updates cache, and returns fresh list if available.
+ * Local preview catalogue only. Online user-generated registry content remains
+ * disabled until signing, moderation, reporting and removal are implemented.
+ * Old remote cache entries are intentionally ignored.
  */
 export async function getExtensionRegistry(): Promise<ExtensionRegistryItem[]> {
-  let cached: ExtensionRegistryItem[] = BUILTIN_EXTENSIONS;
-
-  try {
-    const raw = localStorage.getItem(CACHE_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        cached = parsed;
-      }
-    }
-  } catch (_) {}
-
-  // Background fetch remote registry with 3s timeout
-  fetchRemoteRegistry()
-    .then((fresh) => {
-      if (fresh && fresh.length > 0) {
-        try {
-          localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(fresh));
-        } catch (_) {}
-      }
-    })
-    .catch(() => {});
-
-  return cached;
+  return BUILTIN_EXTENSIONS;
 }
 
 export async function fetchRemoteRegistry(): Promise<ExtensionRegistryItem[] | null> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
-
-    const res = await fetch(REMOTE_REGISTRY_URL, {
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-    });
-    clearTimeout(timer);
-
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        return data.filter(
-          (item): item is ExtensionRegistryItem =>
-            item &&
-            typeof item.id === "string" &&
-            typeof item.scriptContent === "string" &&
-            typeof item.scriptSha256 === "string" &&
-            /^[a-f0-9]{64}$/i.test(item.scriptSha256)
-        );
-      }
-    }
-  } catch (_) {}
   return null;
 }
 

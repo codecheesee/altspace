@@ -76,6 +76,7 @@ export function FeedbackModal({
   const [activeTab, setActiveTab] = useState<"write" | "history">("write");
   const [submitted, setSubmitted] = useState(false);
   const [showWebhookConfig, setShowWebhookConfig] = useState(false);
+  const [sendToWebhook, setSendToWebhook] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [webhookInput, setWebhookInput] = useState(() => {
     return localStorage.getItem("altspace_feedback_webhook") || DISCORD_WEBHOOK_URL;
@@ -96,7 +97,7 @@ export function FeedbackModal({
 
   // Keydown and auto-focus lifecycle
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) { setSendToWebhook(false); return; }
 
     if (tauriInvoke) {
       tauriInvoke("focus_window").catch(() => {});
@@ -207,7 +208,7 @@ ${item.comment || "No detailed notes provided."}
 
     // 2. Dispatch to Discord Webhook if configured
     const targetWebhook = webhookInput.trim() || DISCORD_WEBHOOK_URL;
-    if (targetWebhook && targetWebhook.startsWith("https://discord.com/api/webhooks/")) {
+    if (sendToWebhook && targetWebhook && targetWebhook.startsWith("https://discord.com/api/webhooks/")) {
       try {
         const color = stars >= 4 ? 0x10b981 : stars === 3 ? 0xf59e0b : 0xef4444;
         await fetch(targetWebhook, {
@@ -252,6 +253,7 @@ ${item.comment || "No detailed notes provided."}
       }
     }
 
+    setSendToWebhook(false);
     setSubmitted(true);
     notify("Feedback saved to your local history! ⭐");
   };
@@ -569,6 +571,14 @@ ${item.comment || "No detailed notes provided."}
                   className="w-full bg-black/40 border border-white/[0.08] rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500 select-text"
                 />
 
+              {webhookInput.trim().startsWith("https://discord.com/api/webhooks/") && (
+                <label className="flex gap-2 items-start text-xs text-zinc-400">
+                  <input type="checkbox" checked={sendToWebhook} onChange={(event) => setSendToWebhook(event.target.checked)} />
+                  <span>Also send this rating, comment and optional contact to the configured Discord webhook. Otherwise feedback stays local. Only share information you want that destination to receive.</span>
+                </label>
+              )}
+              <p className="text-[10px] text-zinc-500">GitHub issue posting opens a browser draft containing these details. Review before posting publicly; do not include private or secret information.</p>
+
                 {/* Action Buttons */}
                 <div className="flex items-center gap-2 pt-1">
                   <button
@@ -590,7 +600,6 @@ ${item.comment || "No detailed notes provided."}
                     <span>Post on GitHub &rarr;</span>
                   </button>
                 </div>
-
                 {/* Community Links */}
                 <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-400">
                   <button

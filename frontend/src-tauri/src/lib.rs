@@ -593,7 +593,17 @@ fn kill_and_verify_port(port: u16, pid: u32) -> Result<ports::KillVerifyResult, 
 // Clipboard History commands
 #[tauri::command]
 fn get_clipboard_history() -> Vec<clipboard::ClipboardItem> {
-    clipboard::CLIPBOARD_MANAGER.get_history()
+    clipboard::monitored_history()
+}
+
+#[tauri::command]
+fn get_clipboard_monitor_enabled() -> bool {
+    clipboard::capture_enabled()
+}
+
+#[tauri::command]
+fn set_clipboard_monitor_enabled(enabled: bool) -> Result<bool, String> {
+    clipboard::set_capture_enabled(enabled)
 }
 
 #[tauri::command]
@@ -1770,6 +1780,8 @@ pub fn run() {
             get_listening_ports,
             kill_port_process,
             get_clipboard_history,
+            get_clipboard_monitor_enabled,
+            set_clipboard_monitor_enabled,
             copy_clipboard_item,
             clear_clipboard_history,
             hide_window,

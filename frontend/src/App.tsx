@@ -188,6 +188,9 @@ export default function App() {
     setClipboardFilter,
     clipCounts,
     fetchClipboard,
+    clipboardMonitorEnabled,
+    clipboardMonitorBusy,
+    handleSetClipboardMonitor,
     handleCopyClipboard,
     handleClearClipboard,
   } = useClipboardHistory(query, notify);
@@ -1338,6 +1341,9 @@ export default function App() {
             isSidebarVisible={isSidebarVisible}
             onCopyClipboard={handleCopyClipboard}
             onClearClipboard={handleClearClipboard}
+            monitorEnabled={clipboardMonitorEnabled}
+            monitorBusy={clipboardMonitorBusy}
+            onSetMonitor={handleSetClipboardMonitor}
           />
         )}
 

@@ -253,15 +253,69 @@ pub fn set_system_clipboard_text(text: &str) -> Result<(), String> {
     }
 }
 
-// Background poller that watches for clipboard sequence changes
+// Consent is session-scoped and defaults OFF on launch, including on upgrades.
+#[derive(Default)]
+struct ClipboardCaptureState {
+    enabled: bool,
+    last_seq: u32,
+}
+
+impl ClipboardCaptureState {
+    fn set_enabled(&mut self, enabled: bool, current_seq: u32) {
+        self.enabled = enabled;
+        self.last_seq = current_seq;
+    }
+
+    fn observe_sequence(&mut self, current_seq: u32) -> bool {
+        if !self.enabled || current_seq == 0 || current_seq == self.last_seq {
+            return false;
+        }
+        self.last_seq = current_seq;
+        true
+    }
+}
+
+static CAPTURE_STATE: LazyLock<Mutex<ClipboardCaptureState>> =
+    LazyLock::new(|| Mutex::new(ClipboardCaptureState::default()));
+
+pub fn capture_enabled() -> bool {
+    CAPTURE_STATE.lock().map(|state| state.enabled).unwrap_or(false)
+}
+
+pub fn set_capture_enabled(enabled: bool) -> Result<bool, String> {
+    // Keep the consent guard locked through clear, preventing an in-flight
+    // capture from repopulating the history after consent has been withdrawn.
+    let mut state = CAPTURE_STATE
+        .lock()
+        .map_err(|_| "Clipboard consent state unavailable".to_string())?;
+    let seq = if enabled { unsafe { GetClipboardSequenceNumber() } } else { 0 };
+    state.set_enabled(enabled, seq);
+    if !enabled {
+        CLIPBOARD_MANAGER.clear();
+    }
+    Ok(state.enabled)
+}
+
+pub fn monitored_history() -> Vec<ClipboardItem> {
+    match CAPTURE_STATE.lock() {
+        Ok(state) if state.enabled => CLIPBOARD_MANAGER.get_history(),
+        _ => Vec::new(),
+    }
+}
+
+// Background poller never reads clipboard text before explicit consent.
 pub fn start_clipboard_monitor() {
     std::thread::spawn(|| {
-        let mut last_seq = unsafe { GetClipboardSequenceNumber() };
         loop {
             std::thread::sleep(Duration::from_millis(300));
+            let Ok(mut state) = CAPTURE_STATE.lock() else {
+                continue;
+            };
+            if !state.enabled {
+                continue;
+            }
             let current_seq = unsafe { GetClipboardSequenceNumber() };
-            if current_seq != last_seq && current_seq != 0 {
-                last_seq = current_seq;
+            if state.observe_sequence(current_seq) {
                 if let Some(text) = read_system_clipboard_text() {
                     CLIPBOARD_MANAGER.add_item(&text);
                 }
@@ -273,6 +327,22 @@ pub fn start_clipboard_monitor() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn consent_state_only_captures_new_sequences_after_opt_in() {
+        let mut state = ClipboardCaptureState::default();
+        assert!(!state.observe_sequence(10));
+        state.set_enabled(true, 10);
+        assert!(!state.observe_sequence(10));
+        assert!(state.observe_sequence(11));
+        assert!(!state.observe_sequence(11));
+        assert!(!state.observe_sequence(0));
+        state.set_enabled(false, 0);
+        assert!(!state.observe_sequence(12));
+        state.set_enabled(true, 12);
+        assert!(!state.observe_sequence(12));
+        assert!(state.observe_sequence(13));
+    }
 
     #[test]
     fn test_secret_detection() {

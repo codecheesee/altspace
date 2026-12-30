@@ -29,6 +29,9 @@ interface ClipboardTabProps {
   isSidebarVisible: boolean;
   onCopyClipboard: (content: string) => void;
   onClearClipboard: () => void;
+  monitorEnabled: boolean;
+  monitorBusy: boolean;
+  onSetMonitor: (enabled: boolean) => void;
 }
 
 export function ClipboardTab({
@@ -42,11 +45,28 @@ export function ClipboardTab({
   isSidebarVisible,
   onCopyClipboard,
   onClearClipboard,
+  monitorEnabled,
+  monitorBusy,
+  onSetMonitor,
 }: ClipboardTabProps) {
   return (
     <ErrorBoundary label="Clipboard Panel">
       {/* Left Pane: Clipboard Items List */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        <div className="px-3 py-2 border border-white/10 rounded-lg mb-2 space-y-2">
+          <p className="text-xs text-zinc-300">
+            Clipboard history is optional. When enabled, copied text is stored in memory for this session (up to 100 items).
+            Recognizable secrets are filtered, but private data may still be captured. Disabling stops capture and clears history.
+          </p>
+          <div className="flex gap-2 items-center">
+            <button type="button" disabled={monitorBusy} onClick={() => onSetMonitor(!monitorEnabled)}
+              aria-pressed={monitorEnabled}
+              className="px-2.5 py-1.5 rounded-md text-xs bg-white/10 text-white border border-white/15 disabled:opacity-50">
+              {monitorBusy ? "Updating…" : monitorEnabled ? "Disable and clear history" : "Enable clipboard history"}
+            </button>
+            <span className="text-xs text-zinc-400">{monitorEnabled ? "Capture on" : "Capture off"}</span>
+          </div>
+        </div>
         {/* Sleek Type Filter Pills Bar */}
         <div className="flex items-center gap-1 px-1 pb-2 border-b border-white/[0.06] overflow-x-auto shrink-0 mb-1">
           {(
@@ -86,7 +106,7 @@ export function ClipboardTab({
           <div className="h-full flex flex-col items-center justify-center text-center p-8 text-neutral-500 space-y-2">
             <ClipboardIcon className="w-8 h-8 text-neutral-600 stroke-[1.5]" />
             <p className="text-sm font-medium text-neutral-400">No clipboard items found</p>
-            <p className="text-xs text-neutral-600">Copy any text, color, URL or code snippet to capture</p>
+            <p className="text-xs text-neutral-600">{monitorEnabled ? "Copy text, color, URL or code snippet to capture" : "Enable clipboard history above if you want AltSpace to monitor newly copied text."}</p>
           </div>
         ) : (
           filteredClipboard.map((clip: ClipboardHistoryItem, index: number) => {
