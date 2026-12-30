@@ -344,13 +344,14 @@ export function evaluateSmartQuery(query: string): CalcResult | null {
   }
 
   // 6. Percentage expressions: e.g. "15% of 200" or "20% off 500"
-  const percentMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*%\s*(?:of|off)\s*(\d+(?:\.\d+)?)$/i);
+  const percentMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*%\s*(off?)\s*(\d+(?:\.\d+)?)$/i);
   if (percentMatch) {
     const p = parseFloat(percentMatch[1]);
-    const total = parseFloat(percentMatch[2]);
-    const val = (p / 100) * total;
+    const operator = percentMatch[2].toLowerCase();
+    const total = parseFloat(percentMatch[3]);
+    const val = ((operator === "off" ? 100 - p : p) / 100) * total;
     return {
-      expression: `${p}% of ${total}`,
+      expression: `${p}% ${operator} ${total}`,
       result: val.toLocaleString("en-US", { maximumFractionDigits: 4 }),
       type: "math",
       actionLabel: "Copy Answer (Enter)",
@@ -358,56 +359,49 @@ export function evaluateSmartQuery(query: string): CalcResult | null {
   }
 
   // 7. Programmer Conversions: e.g. "0xff in dec", "255 in hex", "0b101 in dec"
+  // The matched digits are valid integers. BigInt keeps IDs exact beyond Number.MAX_SAFE_INTEGER.
   const hexToDec = trimmed.match(/^0x([0-9a-fA-F]+)\s*(?:in|to)?\s*(?:dec|decimal)?$/i);
   if (hexToDec) {
-    const val = parseInt(hexToDec[1], 16);
-    if (!isNaN(val)) {
-      return {
-        expression: `0x${hexToDec[1].toUpperCase()} in Decimal`,
-        result: `${val} (0d${val})`,
-        type: "programmer",
-        actionLabel: "Copy Decimal (Enter)",
-      };
-    }
+    const val = BigInt("0x" + hexToDec[1]);
+    return {
+      expression: `0x${hexToDec[1].toUpperCase()} in Decimal`,
+      result: `${val} (0d${val})`,
+      type: "programmer",
+      actionLabel: "Copy Decimal (Enter)",
+    };
   }
 
   const decToHex = trimmed.match(/^(\d+)\s*(?:in|to)?\s*hex$/i);
   if (decToHex) {
-    const val = parseInt(decToHex[1], 10);
-    if (!isNaN(val)) {
-      return {
-        expression: `${val} in Hexadecimal`,
-        result: `0x${val.toString(16).toUpperCase()}`,
-        type: "programmer",
-        actionLabel: "Copy Hex (Enter)",
-      };
-    }
+    const val = BigInt(decToHex[1]);
+    return {
+      expression: `${val} in Hexadecimal`,
+      result: `0x${val.toString(16).toUpperCase()}`,
+      type: "programmer",
+      actionLabel: "Copy Hex (Enter)",
+    };
   }
 
   const binToDec = trimmed.match(/^0b([01]+)\s*(?:in|to)?\s*(?:dec|decimal)?$/i);
   if (binToDec) {
-    const val = parseInt(binToDec[1], 2);
-    if (!isNaN(val)) {
-      return {
-        expression: `0b${binToDec[1]} in Decimal`,
-        result: `${val}`,
-        type: "programmer",
-        actionLabel: "Copy Decimal (Enter)",
-      };
-    }
+    const val = BigInt("0b" + binToDec[1]);
+    return {
+      expression: `0b${binToDec[1]} in Decimal`,
+      result: `${val}`,
+      type: "programmer",
+      actionLabel: "Copy Decimal (Enter)",
+    };
   }
 
   const decToBin = trimmed.match(/^(\d+)\s*(?:in|to)?\s*bin$/i);
   if (decToBin) {
-    const val = parseInt(decToBin[1], 10);
-    if (!isNaN(val)) {
-      return {
-        expression: `${val} in Binary`,
-        result: `0b${val.toString(2)}`,
-        type: "programmer",
-        actionLabel: "Copy Binary (Enter)",
-      };
-    }
+    const val = BigInt(decToBin[1]);
+    return {
+      expression: `${val} in Binary`,
+      result: `0b${val.toString(2)}`,
+      type: "programmer",
+      actionLabel: "Copy Binary (Enter)",
+    };
   }
 
   // 8. Temperature: e.g. "100 F to C", "37 C to F"
